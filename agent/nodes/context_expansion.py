@@ -14,6 +14,7 @@ All fetches use the same `compliance_embeddings` table. No new LLM calls.
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -164,7 +165,10 @@ def expand_with_context(
                         supabase.table("compliance_embeddings")
                         .select(_CONTEXT_SELECT)
                         .eq("document_name", doc)
-                        .contains("section_hierarchy", parent_path_list)
+                        # section_hierarchy is JSONB, so the filter must be a
+                        # JSON array; a Python list is sent as a Postgres array
+                        # literal ({a,b}), which the database rejects
+                        .contains("section_hierarchy", json.dumps(parent_path_list))
                         .limit(max_siblings_per_hit + 4)
                         .execute()
                     )
