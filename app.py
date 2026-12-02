@@ -1010,7 +1010,10 @@ def _normalize_messages(messages: List[Any]) -> List[Dict[str, Any]]:
             role = getattr(msg, "type", "user")
             role = "user" if role == "human" else ("assistant" if role == "ai" else role)
             content = msg.content
-            metadata = getattr(msg, "metadata", None) or getattr(msg, "additional_kwargs", None) or {}
+            # Dict messages ({"role", "content", "metadata"}) become LangChain
+            # messages with the extra "metadata" key under additional_kwargs.
+            extra = getattr(msg, "additional_kwargs", None) or {}
+            metadata = extra.get("metadata") or {}
         else:
             role = msg.get("role", "user")
             content = msg.get("content", "")
