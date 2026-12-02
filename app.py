@@ -4,7 +4,7 @@ Code Charlie — Streamlit UI
 Single-file app:
   - password gate
   - sidebar with multi-session list + new chat button
-  - chat history replayed from LangGraph checkpoint
+  - chat history loaded from Supabase (agent.chat_store)
   - sources expander under each assistant message
   - clarification chips when classifier asks "which code?"
 """
@@ -84,7 +84,7 @@ if not require_password():
 
 
 # =============================================================================
-# Eager warm-up after auth (mask first-render DB/pool latency)
+# Eager warm-up after auth (mask first-render graph build latency)
 # =============================================================================
 
 
@@ -94,7 +94,7 @@ def _checkpoint_error_message(exc: Exception) -> str:
 
 @st.cache_resource(show_spinner=False)
 def _warm_graph() -> bool:
-    """Build the LangGraph + open PostgresSaver pool once per worker."""
+    """Build the LangGraph once per worker."""
     build_code_charlie_graph()
     return True
 
@@ -1337,8 +1337,8 @@ def _render_checkpoint_error(details: str) -> None:
     st.title("Code Charlie")
     st.error("Code Charlie cannot connect to the chat database right now.")
     st.caption(
-        "This usually means the Supabase/Postgres pooler is unreachable, "
-        "temporarily out of connections, or the DATABASE_URL credentials need checking."
+        "This usually means Supabase is unreachable right now, or the "
+        "SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY secrets need checking."
     )
     st.code(details, language="text")
     if st.button("Retry database connection", type="primary"):
@@ -1361,7 +1361,7 @@ try:
     current_session_id = _ensure_current_session()
     state = get_code_charlie_state(current_session_id) or {}
 except Exception as exc:
-    logger.exception("Failed to load Code Charlie checkpoint state")
+    logger.exception("Failed to load Code Charlie chat state")
     _render_checkpoint_error(_checkpoint_error_message(exc))
     st.stop()
 

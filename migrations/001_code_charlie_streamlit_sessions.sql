@@ -8,9 +8,9 @@
 -- "gate user" — see settings.GATE_USER_ID). No FK to auth.users, no RLS.
 -- The Streamlit app uses the Supabase service-role key.
 --
--- LangGraph checkpoints continue to live in the shared `checkpoints` /
--- `checkpoint_writes` tables (auto-created by PostgresSaver.setup()).
--- Thread IDs are UUIDs so they never collide with KARR's checkpoints.
+-- Chat history originally lived in the shared LangGraph `checkpoints` /
+-- `checkpoint_writes` tables via PostgresSaver. Since migration 002 it is
+-- stored in code_charlie_streamlit_chat_state through the Supabase API.
 
 BEGIN;
 

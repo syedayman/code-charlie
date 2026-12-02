@@ -4,10 +4,11 @@ chatbot.
 
 State is the bare minimum needed for a multi-turn compliance research chat.
 
-The LangGraph checkpointer (PostgresSaver) is the source of truth for the
-message history. Supabase row code_charlie_streamlit_sessions tracks title,
-scope, message_count, deleted_at — metadata that the sidebar listing needs
-without replaying the checkpoint.
+The saved state in code_charlie_streamlit_chat_state (agent.chat_store,
+via the Supabase HTTPS API) is the source of truth for the message history.
+Supabase row code_charlie_streamlit_sessions tracks title, scope,
+message_count, deleted_at — metadata that the sidebar listing needs without
+loading the full chat state.
 """
 
 from typing import Annotated, Any, Dict, List, Literal, Optional, TypedDict

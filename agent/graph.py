@@ -10,6 +10,10 @@ Graph shape:
       ├── pending_clarification → END (clarification message already on state)
       ├── intent == "compliance_question" → code_charlie_compliance_rag → END
       └── intent == "general_chat"        → END (inline reply on state)
+
+Chat memory: the graph runs without a LangGraph checkpointer. Each turn
+receives the full saved state and the result is written back through
+Supabase's HTTPS API (agent.chat_store). No direct Postgres connection.
 """
 
 import logging
@@ -17,8 +21,8 @@ from typing import Literal, Optional
 
 from langgraph.graph import END, StateGraph
 
+from agent.chat_store import load_state, save_state
 from agent.state import CodeCharlieState
-from agent.checkpointer import get_checkpointer
 from agent.nodes.compliance import code_charlie_compliance_rag_node
 from agent.nodes.routing import classify_and_scope_node
 
@@ -62,39 +66,30 @@ def build_code_charlie_graph():
     )
     workflow.add_edge("code_charlie_compliance_rag", END)
 
-    checkpointer = get_checkpointer()
-    _code_charlie_compiled_graph = workflow.compile(checkpointer=checkpointer)
+    _code_charlie_compiled_graph = workflow.compile()
 
     logger.info("Code Charlie graph built successfully")
     return _code_charlie_compiled_graph
 
 
 def invoke_code_charlie_graph(state: CodeCharlieState, thread_id: str) -> CodeCharlieState:
-    """Run the graph against the given state for one turn."""
+    """Run the graph for one turn and save the resulting state."""
     graph = build_code_charlie_graph()
-    config = {"configurable": {"thread_id": thread_id}}
-    return graph.invoke(state, config)
+    result = graph.invoke(state)
+    save_state(thread_id, result)
+    return result
 
 
 def get_code_charlie_state(thread_id: str) -> Optional[CodeCharlieState]:
-    """Read the current checkpoint state for a session (None if it doesn't
-    exist yet)."""
-    graph = build_code_charlie_graph()
-    config = {"configurable": {"thread_id": thread_id}}
-    checkpoint = graph.get_state(config)
-    if checkpoint and checkpoint.values:
-        return checkpoint.values
-    return None
+    """Read the saved state for a session (None if it doesn't exist yet)."""
+    return load_state(thread_id)
 
 
 def initialize_code_charlie_session_checkpoint(session_id: str, user_id: str) -> None:
-    """Seed a fresh session's checkpoint with the intro message so it shows
+    """Seed a fresh session's saved state with the intro message so it shows
     up the moment the user opens the chat."""
     from agent.state import create_general_intro_state
 
-    graph = build_code_charlie_graph()
-    config = {"configurable": {"thread_id": session_id}}
-
     initial_state = create_general_intro_state(user_id=user_id, session_id=session_id)
-    graph.update_state(config, initial_state)
-    logger.info(f"Initialized Code Charlie checkpoint for session {session_id}")
+    save_state(session_id, initial_state)
+    logger.info(f"Initialized Code Charlie chat state for session {session_id}")
